@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { API_URL } from '../api';
 
 export default function PayPage() {
   const params = useParams();
@@ -14,7 +15,7 @@ export default function PayPage() {
   const [cvc, setCvc] = useState('');
   const [error, setError] = useState(null);
 
-  const BACKEND = 'http://localhost:5000';
+  const BACKEND = API_URL;
 
   const paramId = params.sessionId || params.id || null;
   const stateId = location?.state?.sessionId || location?.state?.updatedSessionId || null;
@@ -30,11 +31,7 @@ export default function PayPage() {
         return;
       }
       try {
-        let res = await fetch(`${BACKEND}/api/sessions/${candidate}`, { headers: { 'Content-Type': 'application/json' } });
-        if (!res.ok) {
-          // try alternate
-          res = await fetch(`${BACKEND}/api/sessions/id/${candidate}`, { headers: { 'Content-Type': 'application/json' } });
-        }
+        const res = await fetch(`${BACKEND}/api/sessions/${candidate}`, { headers: { 'Content-Type': 'application/json', ...getAuthHeader() } });
         if (!res.ok) throw new Error(`Failed to load session (${res.status})`);
         const json = await res.json();
         setSession(json);
@@ -89,7 +86,6 @@ export default function PayPage() {
       metadata: { cardName },
     };
 
-    console.log('PayPage outgoing payload:', payload);
 
     try {
       const headers = { 'Content-Type': 'application/json', ...getAuthHeader() };

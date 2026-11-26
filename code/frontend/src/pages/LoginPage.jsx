@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import api from "../api";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -21,15 +21,15 @@ export default function LoginPage() {
     try {
       setLoading(true);
 
-      const res = await axios.post(
-        "http://localhost:5000/api/auth/login",
+      const res = await api.post(
+        "/api/auth/login",
         {
           email,
           password,
         }
       );
 
-      const userData = res.data.user;
+      const userData = { ...res.data.user, token: res.data.token };
       localStorage.setItem("parklinkUser", JSON.stringify(userData));
 
       navigate("/dashboard");

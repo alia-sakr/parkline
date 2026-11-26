@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import axios from "axios";
+import api from "../api";
 
 function getStoredUser() {
   const raw = localStorage.getItem("parklinkUser");
@@ -23,8 +23,8 @@ export default function MessagesPage() {
 
     const loadMessages = async () => {
       try {
-        const res = await axios.get(
-          `http://localhost:5000/api/messages/${user.qrId}`
+        const res = await api.get(
+          `/api/messages/${user.qrId}`
         );
 
         const list = res.data.messages || [];

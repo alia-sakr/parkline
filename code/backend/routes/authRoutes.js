@@ -5,6 +5,10 @@ const User = require("../models/user");
 const Car = require("../models/car");
 
 const QRCode = require("qrcode");
+const bcrypt = require("bcryptjs");
+const { signToken } = require("../middleware/auth");
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function generateQrId() {
   return "QR" + Math.floor(100000 + Math.random() * 900000);
@@ -34,7 +38,15 @@ router.post("/signup", async (req, res) => {
       return res.status(400).json({ error: "All fields are required" });
     }
 
-    const existingUser = await User.findOne({ email });
+    const cleanEmail = String(email).trim().toLowerCase();
+    if (!EMAIL_RE.test(cleanEmail)) {
+      return res.status(400).json({ error: "Please enter a valid email address" });
+    }
+    if (String(password).length < 8) {
+      return res.status(400).json({ error: "Password must be at least 8 characters" });
+    }
+
+    const existingUser = await User.findOne({ email: cleanEmail });
     if (existingUser) {
       return res.status(400).json({ error: "Email already registered" });
     }
@@ -42,13 +54,15 @@ router.post("/signup", async (req, res) => {
     const qrId = generateQrId();
     const qrImage = await QRCode.toDataURL(qrId);
 
+    const passwordHash = await bcrypt.hash(String(password), 10);
+
     const newUser = await User.create({
       name,
-      email,
-      password
+      email: cleanEmail,
+      password: passwordHash
     });
 
-    await Car.create({
+    const newCar = await Car.create({
       user: newUser._id,
       carBrand,
       carModel,
@@ -61,9 +75,10 @@ router.post("/signup", async (req, res) => {
     res.json({
       success: true,
       message: "User & Car registered successfully",
+      token: signToken(newUser, newCar),
       user: {
         name,
-        email,
+        email: cleanEmail,
         qrId,
         carBrand,
         carModel,
@@ -80,7 +95,7 @@ router.post("/signup", async (req, res) => {
       return res.status(400).json({ error: "Email already exists" });
     }
 
-    res.status(500).json({ error: error.message });
+    res.status(500).json({ error: "Signup failed. Please try again." });
   }
 });
 
@@ -88,37 +103,53 @@ router.post("/signup", async (req, res) => {
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
-
-    const user = await User.findOne({ email, password });
-    if (!user) {
-      return res.status(400).json({ error: "Invalid credentials" });
+    if (!email || !password) {
+      return res.status(400).json({ error: "Email and password are required" });
     }
 
+    const user = await User.findOne({ email: String(email).trim().toLowerCase() });
+    const stored = user && user.password ? String(user.password) : "";
+    let valid = false;
+    if (stored.startsWith("$2")) {
+      valid = await bcrypt.compare(String(password), stored);
+    } else if (stored && stored === String(password)) {
+      // Account created before passwords were hashed: upgrade it now.
+      valid = true;
+      user.password = await bcrypt.hash(String(password), 10);
+      await user.save();
+    }
+    if (!valid) {
+      return res.status(400).json({ error: "Invalid email or password" });
+    }
+
+    const role = user.role || "driver";
     const car = await Car.findOne({ user: user._id });
-    if (!car) {
+    // Drivers need a registered car; guard and admin accounts do not.
+    if (!car && role === "driver") {
       return res.status(404).json({ error: "Car not found for this user" });
     }
 
     res.json({
       success: true,
+      token: signToken(user, car),
       user: {
         name: user.name,
         email: user.email,
+        role,
 
-        qrId: car.qrId,
-        plateNumber: car.plateNumber,
-        carBrand: car.carBrand,
-        carModel: car.carModel,
-        carColor: car.carColor,
-        qrImage: car.qrImage
+        qrId: car ? car.qrId : null,
+        plateNumber: car ? car.plateNumber : null,
+        carBrand: car ? car.carBrand : null,
+        carModel: car ? car.carModel : null,
+        carColor: car ? car.carColor : null,
+        qrImage: car ? car.qrImage : null
       }
     });
 
   } catch (error) {
+    console.error("LOGIN ERROR:", error);
     res.status(500).json({ error: "Login error" });
   }
 });
-
-
 
 module.exports = router;

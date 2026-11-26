@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import axios from "axios";
+import api from "../api";
 
 export default function PublicScanPage() {
   const { qrId } = useParams();
@@ -16,8 +16,8 @@ export default function PublicScanPage() {
       setLoadingCar(true);
       setCarError("");
       try {
-        const res = await axios.get(
-          `http://localhost:5000/api/cars/scan/${qrId}`
+        const res = await api.get(
+          `/api/scan/${qrId}`
         );
         setCar(res.data || null);
       } catch (err) {
@@ -43,9 +43,9 @@ export default function PublicScanPage() {
     }
 
     try {
-      await axios.post(
-        `http://localhost:5000/api/messages/send/${qrId}`,
-        { text: message }
+      await api.post(
+        "/api/messages/send",
+        { qrId, message }
       );
       setSendStatus("Message sent successfully");
       setMessage("");

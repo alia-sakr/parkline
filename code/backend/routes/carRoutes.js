@@ -1,8 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const Car = require("../models/car");
+const { requireOwnQr } = require("../middleware/auth");
 
-router.get("/car-info/:qrId", async (req, res) => {
+router.get("/car-info/:qrId", requireOwnQr(), async (req, res) => {
   try {
     const car = await Car.findOne({ qrId: req.params.qrId });
 
@@ -37,8 +38,8 @@ router.get("/scan/:qrId", async (req, res) => {
       return res.status(404).json({ error: "Car not found" });
     }
 
+    // Public: shown to anyone who scans the car's QR code.
     res.json({
-      ownerName: car.ownerName,
       carBrand: car.carBrand,
       carModel: car.carModel,
       carColor: car.carColor,
@@ -48,44 +49,6 @@ router.get("/scan/:qrId", async (req, res) => {
     });
   } catch (error) {
     res.status(500).json({ error: "Error scanning QR" });
-  }
-});
-
-router.post("/add-car", async (req, res) => {
-  try {
-    const car = await Car.create({
-      plateNumber: "EGY1234",
-      carBrand: "TestBrand",
-      carModel: "TestModel",
-      carColor: "Black",
-      qrId: "QR001",
-      user: "67470aa5a640ccde06f5ad81", 
-      qrImage: "TEST"
-    });
-
-    res.json({
-      status: "success",
-      message: "Test car created",
-      data: car
-    });
-
-  } catch (error) {
-    res.status(500).json({
-      status: "error",
-      message: "Error creating test car",
-      data: error.message
-    });
-  }
-});
-
-router.get("/:qrId", async (req, res) => {
-  try {
-    const car = await Car.findOne({ qrId: req.params.qrId });
-    if (!car) return res.status(404).json({ error: "Car not found" });
-
-    return res.json(car);
-  } catch (err) {
-    res.status(500).json({ error: "Error loading car" });
   }
 });
 

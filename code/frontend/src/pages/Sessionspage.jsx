@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import axios from "axios";
+import api from "../api";
 
 function getStoredUser() {
   const raw = localStorage.getItem("parklinkUser");
@@ -28,8 +28,8 @@ export default function SessionsPage() {
 
     const loadSessions = async () => {
       try {
-        const res = await axios.get(
-          `http://localhost:5000/api/sessions/by-qr/${user.qrId}`
+        const res = await api.get(
+          `/api/sessions/by-qr/${user.qrId}`
         );
 
         const data = Array.isArray(res.data) ? res.data : res.data.sessions || [];

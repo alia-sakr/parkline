@@ -1,6 +1,8 @@
 const express = require("express");
 const router = express.Router();
 const Message = require("../models/message");
+const Car = require("../models/car");
+const { requireOwnQr } = require("../middleware/auth");
 
 router.post("/send", async (req, res) => {
   try {
@@ -11,6 +13,14 @@ router.post("/send", async (req, res) => {
         success: false,
         message: "Missing fields: qrId and message are required",
       });
+    }
+
+    if (String(message).length > 500) {
+      return res.status(400).json({ success: false, message: "Message is too long (max 500 characters)" });
+    }
+    const car = await Car.findOne({ qrId });
+    if (!car) {
+      return res.status(404).json({ success: false, message: "Car not found" });
     }
 
     const newMessage = await Message.create({
@@ -26,12 +36,12 @@ router.post("/send", async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      error: error.message,
+      error: "Server error",
     });
   }
 });
 
-router.get("/:qrId", async (req, res) => {
+router.get("/:qrId", requireOwnQr(), async (req, res) => {
   try {
     const { qrId } = req.params;
 
@@ -44,7 +54,7 @@ router.get("/:qrId", async (req, res) => {
   } catch (error) {
     res.status(500).json({
       success: false,
-      error: error.message,
+      error: "Server error",
     });
   }
 });

@@ -2,8 +2,9 @@ const express = require("express");
 const router = express.Router();
 const Notification = require("../models/notification");
 const Car = require("../models/car");
+const { requireAuth } = require("../middleware/auth");
 
-router.post("/notify", async (req, res) => {
+router.post("/notify", requireAuth, async (req, res) => {
   try {
     const { targetCarId, message } = req.body;
 
@@ -44,7 +45,7 @@ router.post("/notify", async (req, res) => {
   }
 });
 
-router.get("/notifications", async (req, res) => {
+router.get("/notifications", requireAuth, async (req, res) => {
   try {
     const carId = req.query.carId;
 
@@ -55,6 +56,12 @@ router.get("/notifications", async (req, res) => {
       });
     }
 
+    if (req.user.role !== "admin") {
+      const ownCar = await Car.findOne({ qrId: req.user.qrId });
+      if (!ownCar || String(ownCar._id) !== String(carId)) {
+        return res.status(403).json({ status: "error", message: "Not allowed." });
+      }
+    }
     const notifications = await Notification.find({ car: carId }).sort({ date: -1 });
 
     res.json({

@@ -200,7 +200,7 @@
 
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
+import api from "../api";
 
 function getStoredUser() {
   try {
@@ -231,8 +231,8 @@ export default function DashboardPage() {
         setError("");
 
         const [carRes, sessionRes] = await Promise.all([
-          axios.get(`http://localhost:5000/api/car-info/${qrId}`),
-          axios.get(`http://localhost:5000/api/sessions/by-qr/${qrId}`)
+          api.get(`/api/car-info/${qrId}`),
+          api.get(`/api/sessions/by-qr/${qrId}`)
         ]);
 
         setCar(carRes.data?.data || null);

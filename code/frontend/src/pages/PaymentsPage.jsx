@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import axios from 'axios';
+import api from "../api";
 
 function getStoredUser() {
   const raw = localStorage.getItem('parklinkUser');
@@ -28,19 +28,9 @@ export default function PaymentsPage() {
       setError('');
       try {
         const qrId = user?.qrId || user?.qr_id;
-        const headers = { 'Content-Type': 'application/json', ...(user?.token ? { Authorization: `Bearer ${user.token}` } : {}) };
 
-        let res;
-        if (qrId) {
-          try {
-            res = await axios.get(`http://localhost:5000/api/payments/by-qr/${qrId}`, { headers });
-          } catch (innerErr) {
-            console.debug('by-qr failed, trying query param', innerErr);
-            res = await axios.get(`http://localhost:5000/api/payments?qrId=${encodeURIComponent(qrId)}`, { headers });
-          }
-        } else {
-          res = await axios.get(`http://localhost:5000/api/payments`, { headers });
-        }
+        if (!qrId) throw new Error('Please log in to see your payments.');
+        const res = await api.get(`/api/payments/by-qr/${qrId}`);
 
         const data = Array.isArray(res.data) ? res.data : res.data.payments || [];
         setPayments(data);

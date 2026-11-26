@@ -4,6 +4,15 @@ const mongoose = require('mongoose');
 
 const Payment = require('../models/payment');
 const Parkingsession = require('../models/parking_session');
+const Car = require('../models/car');
+const { requireAuth, requireOwnQr } = require('../middleware/auth');
+
+// A driver may only see or pay sessions that belong to their own car.
+async function ownsSession(user, session) {
+  if (user.role === 'admin') return true;
+  const car = await Car.findOne({ qrId: user.qrId }).select('_id').lean();
+  return !!car && String(session.car) === String(car._id);
+}
 
 function extractSessionId(req) {
   const body = req.body || {};
@@ -30,7 +39,7 @@ function extractSessionId(req) {
   return null;
 }
 
-router.get('/sessions/:id', async (req, res) => {
+router.get('/sessions/:id', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
     if (!id) return res.status(400).json({ error: 'Missing id' });
@@ -43,6 +52,7 @@ router.get('/sessions/:id', async (req, res) => {
       session = await Parkingsession.findOne({ $or: [{ qr_id: id }, { qrId: id }, { customId: id }] }).lean();
     }
     if (!session) return res.status(404).json({ error: 'Session not found' });
+    if (!(await ownsSession(req.user, session))) return res.status(403).json({ error: 'Not allowed.' });
 
     session.fee = session.fee ?? (session.metadata && session.metadata.fee) ?? 0;
     return res.json(session);
@@ -52,14 +62,8 @@ router.get('/sessions/:id', async (req, res) => {
   }
 });
 
-router.post('/payments', async (req, res) => {
+router.post('/payments', requireAuth, async (req, res) => {
   try {
-    try {
-      console.log('POST /api/payments body:', JSON.stringify(req.body).slice(0, 20000));
-    } catch (e) {
-      console.log('POST /api/payments body (non-serializable)', req.body);
-    }
-
     const body = req.body || {};
     const rawSessionId = extractSessionId(req);
     const amount = (typeof body.amount !== 'undefined') ? Number(body.amount) : null;
@@ -94,6 +98,10 @@ router.post('/payments', async (req, res) => {
       return res.status(404).json({ error: 'Session not found for provided id', provided: rawSessionId });
     }
 
+    if (!(await ownsSession(req.user, session))) {
+      return res.status(403).json({ error: 'Not allowed.' });
+    }
+
     if (session.paid) {
       return res.status(409).json({ error: 'Session already paid' });
     }
@@ -104,8 +112,11 @@ router.post('/payments', async (req, res) => {
       qrId: session.qr_id || session.qrId || null,
       amount: Number(amount),
       method: body.method || 'card-mock',
-      cardLast4: body.cardLast4 || (body.metadata && body.metadata.cardLast4) || null,
-      metadata: body.metadata || {},
+      card_last4: String(body.cardLast4 || '').replace(/\D/g, '').slice(-4) || null,
+      metadata: {
+        cardName: body.metadata && body.metadata.cardName ? String(body.metadata.cardName).slice(0, 80) : undefined,
+        cardLast4: String(body.cardLast4 || '').replace(/\D/g, '').slice(-4) || undefined,
+      },
       createdAt: new Date()
     });
 
@@ -124,23 +135,24 @@ router.post('/payments', async (req, res) => {
     return res.status(201).json({ payment: saved });
   } catch (err) {
     console.error('POST /payments error', err);
-    return res.status(500).json({ error: 'Server error', details: err.message });
+    return res.status(500).json({ error: 'Server error' });
   }
 });
 
-router.get('/payments', async (req, res) => {
+// Payments for the logged-in driver's own car.
+router.get('/payments/by-qr/:qrId', requireOwnQr(), async (req, res) => {
   try {
-    const qrId = req.query.qrId;
-    if (qrId) {
-      const sessions = await Parkingsession.find({ qr_id: qrId }).select('_id').lean();
-      const sessionIds = sessions.map(s => s._id.toString());
-      const payments = await Payment.find({ sessionId: { $in: sessionIds } }).sort({ createdAt: -1 }).lean();
-      return res.json({ payments });
-    }
-    const payments = await Payment.find().sort({ createdAt: -1 }).limit(200).lean();
-    return res.json({ payments });
+    const car = await Car.findOne({ qrId: req.params.qrId }).select('_id').lean();
+    if (!car) return res.json({ payments: [] });
+    const sessions = await Parkingsession.find({ car: car._id }).select('_id').lean();
+    const payments = await Payment.find({ session_id: { $in: sessions.map((s) => s._id) } })
+      .sort({ created_at: -1 })
+      .lean();
+    return res.json({
+      payments: payments.map((p) => ({ ...p, sessionId: String(p.session_id), createdAt: p.created_at })),
+    });
   } catch (err) {
-    console.error('GET /payments', err);
+    console.error('GET /payments/by-qr', err);
     return res.status(500).json({ error: 'Server error' });
   }
 });

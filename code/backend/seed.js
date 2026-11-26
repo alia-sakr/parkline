@@ -44,12 +44,10 @@ async function seed() {
   console.log("✔ Sessions created");
 
   await Payment.create({
-    car: car._id,
-    sessionId: session1._id,
     amount: 20,
-    date: new Date(),
-    visaNumber: "4242424242424242",
-    cardholder: "Test User"
+    session_id: session1._id,
+    method: "card-mock",
+    card_last4: "4242"
   });
 
   console.log("✔ Payments created");

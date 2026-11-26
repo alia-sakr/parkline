@@ -2,8 +2,9 @@ const express = require("express");
 const router = express.Router();
 const Car = require("../models/car");
 const ParkingSession = require("../models/parking_session");
+const { requireOwnQr, requireRole } = require("../middleware/auth");
 
-router.get("/sessions/by-qr/:qrId", async (req, res) => {
+router.get("/sessions/by-qr/:qrId", requireOwnQr(), async (req, res) => {
   try {
     const qrId = req.params.qrId;
 
@@ -56,7 +57,8 @@ router.get("/sessions/by-qr/:qrId", async (req, res) => {
   }
 });
 
-router.post("/start-session/:qrId", async (req, res) => {
+// Gate operations: only guard or admin accounts.
+router.post("/start-session/:qrId", requireRole("guard", "admin"), async (req, res) => {
   try {
     const qrId = req.params.qrId;
     const car = await Car.findOne({ $or: [{ qrId }, { qr_id: qrId }] });
@@ -92,7 +94,7 @@ router.post("/start-session/:qrId", async (req, res) => {
   }
 });
 
-router.put("/end-session/:qrId", async (req, res) => {
+router.put("/end-session/:qrId", requireRole("guard", "admin"), async (req, res) => {
   try {
     const qrId = req.params.qrId;
     const car = await Car.findOne({ $or: [{ qrId }, { qr_id: qrId }] });
@@ -143,7 +145,7 @@ router.put("/end-session/:qrId", async (req, res) => {
   }
 });
 
-router.get("/scan/:qrId", async (req, res) => {
+router.get("/gate-scan/:qrId", requireRole("guard", "admin"), async (req, res) => {
   try {
     const qrId = req.params.qrId;
     const car = await Car.findOne({ $or: [{ qrId }, { qr_id: qrId }] });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import axios from "axios";
+import api from "../api";
 
 export default function SignupPage() {
   const [name, setName] = useState("");
@@ -37,8 +37,8 @@ export default function SignupPage() {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
 
@@ -50,7 +50,7 @@ export default function SignupPage() {
     try {
       setLoading(true);
 
-      const res = await axios.post("http://localhost:5000/api/auth/signup", {
+      const res = await api.post("/api/auth/signup", {
         name,
         email,
         password,
@@ -60,7 +60,7 @@ export default function SignupPage() {
         plateNumber,
       });
 
-      const userData = res.data.user; 
+      const userData = { ...res.data.user, token: res.data.token };
       
      localStorage.setItem("parklinkUser", JSON.stringify(userData));
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import axios from "axios";
+import api from "../api";
 
 export default function ParkingPage() {
   const [sessions, setSessions] = useState([]);
@@ -8,7 +8,7 @@ export default function ParkingPage() {
 
   const fetchSessions = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/sessions");
+      const res = await api.get("/api/sessions");
       setSessions(res.data.data || []);
     } catch (err) {
       console.error(err);

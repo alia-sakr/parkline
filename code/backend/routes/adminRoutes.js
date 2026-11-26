@@ -2,8 +2,9 @@ const express = require("express");
 const router = express.Router();
 const ParkingSession = require("../models/parking_session");
 const Payment = require("../models/payment");
+const { requireRole } = require("../middleware/auth");
 
-router.get("/sessions", async (req, res) => {
+router.get("/sessions", requireRole("admin"), async (req, res) => {
   try {
     const sessions = await ParkingSession.find()
       .populate("car")
@@ -24,7 +25,7 @@ router.get("/sessions", async (req, res) => {
   }
 });
 
-router.get("/payments", async (req, res) => {
+router.get("/payments", requireRole("admin"), async (req, res) => {
   try {
     const payments = await Payment.find()
       .populate("car")
