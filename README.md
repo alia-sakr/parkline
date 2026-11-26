@@ -4,6 +4,8 @@ A full-stack MERN web app for running a car park. Each registered car gets a uni
 
 Built by Alia Sakr and team.
 
+**Live demo:** https://parkline-alpha.vercel.app (create a driver account to try it; the API runs at https://parkline-api.vercel.app)
+
 **Stack:** MongoDB, Express.js, React (Vite), Node.js
 
 ## Features
@@ -31,5 +33,7 @@ Built by Alia Sakr and team.
 
    Then run `npm install` and `npm start`.
 2. **Frontend:** in `code/frontend`, run `npm install` and `npm run dev`. To use a deployed backend, set `VITE_API_URL` (see `.env.example`).
+
+**Deployment:** the frontend and backend are both on Vercel (the backend runs as a serverless function via `code/backend/api/index.js`), with MongoDB Atlas as the database.
 
 New accounts are drivers. To make a guard or admin, set that user's `role` field to `guard` or `admin` in the database.
