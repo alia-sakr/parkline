@@ -1,4 +1,4 @@
-// Demo mode: two ready-made accounts (a driver and a gate guard) with sample data,
+// Demo mode: two ready-made accounts (a driver and a gate scanner) with sample data,
 // so visitors can try ParkLine without signing up. Everything here touches only
 // demo records (isDemo: true); real users' data is never read or changed.
 const crypto = require("crypto");
@@ -15,8 +15,9 @@ const { calculateFee } = require("./fees");
 
 const DEMO_USERS = {
   driver: { email: "driver@demo.parkline", name: "Sara (demo driver)", role: "driver" },
-  guard: { email: "guard@demo.parkline", name: "Omar (demo gate guard)", role: "guard" },
-  // Owns the other demo cars so the guard has cars to scan. Can't be logged into.
+  // Uses the guard role: the gate simulator stands in for the automatic scanner.
+  guard: { email: "guard@demo.parkline", name: "Gate scanner (demo)", role: "guard" },
+  // Owns the other demo cars so the gate has cars to scan. Can't be logged into.
   visitors: { email: "visitors@demo.parkline", name: "Demo visitors", role: "driver" },
 };
 
@@ -108,8 +109,8 @@ async function resetDemoData() {
     }
   }
 
-  // One visitor car is parked right now (the guard can let it out),
-  // the other is outside (the guard can let it in).
+  // One visitor car is parked right now (it can drive out),
+  // the other is outside (it can drive in).
   await ParkingSession.create({ car: cars.QRDEMO02._id, startTime: new Date(now.getTime() - 95 * 60000) });
 
   for (const [daysAgo, text] of DRIVER_MESSAGES) {
@@ -156,6 +157,10 @@ async function demoLogin(role) {
   await ensureDemoFresh();
   const user = await User.findOne({ email: DEMO_USERS[role].email, isDemo: true });
   if (!user) return null;
+  if (user.name !== DEMO_USERS[role].name) {
+    user.name = DEMO_USERS[role].name; // keep the display name in step with this file
+    await user.save();
+  }
   const car = role === "driver" ? await Car.findOne({ user: user._id }) : null;
   return { user, car };
 }

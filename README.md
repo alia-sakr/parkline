@@ -7,14 +7,16 @@ Built by Alia Sakr and team.
 **Live demo:** https://parkline-alpha.vercel.app (the API runs at https://parkline-api.vercel.app)
 
 Click **Try the demo** to explore with sample data, no sign-up needed. There's a demo driver
-(parking history, payments, messages and a QR code) and a demo gate guard (scan demo cars in
-and out). The demo accounts and their data are made up and reset every night.
+(parking history, payments, messages and a QR code) and a **gate simulator**: in the real system
+the scanner at the gate starts and ends sessions automatically, and the simulator lets you trigger
+that yourself to watch a session start and its fee being calculated. The demo accounts and their
+data are made up and reset every night.
 
 **Stack:** MongoDB, Express.js, React (Vite), Node.js
 
 ## Features
 - Drivers sign up with their car and get a QR code; the dashboard shows sessions, payments and messages.
-- Gate staff scan the QR to start and end parking sessions; the fee is 10 EGP for every started hour.
+- Scanning the car's QR at the gate automatically starts and ends its parking session; the fee is 10 EGP for every started hour.
 - Anyone who scans a car's QR can send its owner a message (for example, "your lights are on").
 
 ## Security
@@ -25,7 +27,7 @@ and out). The demo accounts and their data are made up and reset every night.
 - Only the last 4 card digits are stored (payments are a mock; no real card is charged).
 
 ## Demo mode
-- `POST /api/auth/demo` logs into the shared demo driver or demo guard account.
+- `POST /api/auth/demo` logs into the shared demo driver or the gate simulator account.
 - `code/backend/demo.js` creates the demo accounts, three demo cars with made-up plates
   (`DEMO 101` to `DEMO 303`), about three weeks of sessions, matching mock payments
   (card digits `4242` only) and two messages.

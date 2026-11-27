@@ -27,14 +27,14 @@ export default function DemoButtons() {
       <div className="demo-box-title">Just looking around?</div>
       <p className="demo-box-text">
         Try the demo with sample data, no account needed. See a driver&apos;s sessions and
-        payments, or work the gate as a guard.
+        payments, or simulate cars driving in and out of the gate.
       </p>
       <div className="demo-box-buttons">
         <button type="button" className="btn btn-primary" onClick={() => start("driver")} disabled={!!loading}>
           {loading === "driver" ? "Starting..." : "Try the demo (driver)"}
         </button>
         <button type="button" className="btn btn-secondary" onClick={() => start("guard")} disabled={!!loading}>
-          {loading === "guard" ? "Starting..." : "Try the gate (guard)"}
+          {loading === "guard" ? "Starting..." : "Simulate the gate"}
         </button>
       </div>
       {error && <p className="status-message error">❌ {error}</p>}

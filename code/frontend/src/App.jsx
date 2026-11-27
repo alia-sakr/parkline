@@ -29,6 +29,11 @@ const staffNavItems = [
   { to: "/gate", label: "Gate" },
 ];
 
+const demoGateNavItems = [
+  { to: "/", label: "Home", exact: true },
+  { to: "/gate", label: "Gate simulator" },
+];
+
 function App() {
   const [user, setUser] = useState(getStoredUser);
   const navigate = useNavigate();
@@ -42,7 +47,7 @@ function App() {
   };
 
   const isStaff = user?.role === "guard" || user?.role === "admin";
-  const visibleNav = isStaff ? staffNavItems : navItems;
+  const visibleNav = !isStaff ? navItems : user?.isDemo ? demoGateNavItems : staffNavItems;
 
   return (
     <div className="app-shell">

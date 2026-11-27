@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import api, { getStoredUser } from "../api";
 
-// Guard portal: look up a car by its QR ID, then record its entry or exit.
+// Gate: look up a car by its QR ID, then record it driving in or out.
+// In the real system the scanner at the gate does this automatically; the demo
+// shows it as a "Gate simulator" so visitors can trigger it themselves.
 export default function GatePage() {
   const [user] = useState(getStoredUser);
   const [qrId, setQrId] = useState("");
@@ -51,13 +53,13 @@ export default function GatePage() {
     try {
       if (result.status === "entering") {
         await api.post(`/api/start-session/${encodeURIComponent(result.qrId)}`);
-        setStatus({ ok: true, text: `Entry recorded for ${result.car.plateNumber}.` });
+        setStatus({ ok: true, text: `${result.car.plateNumber} drove in: parking session started.` });
       } else {
         const res = await api.put(`/api/end-session/${encodeURIComponent(result.qrId)}`);
         const s = res.data.data;
         setStatus({
           ok: true,
-          text: `Exit recorded for ${result.car.plateNumber}: ${s.durationMinutes} min, fee ${s.fee} EGP.`,
+          text: `${result.car.plateNumber} drove out after ${s.durationMinutes} min: session closed, fee ${s.fee} EGP.`,
         });
       }
       setResult(null);
@@ -71,11 +73,19 @@ export default function GatePage() {
 
   return (
     <div className="page-card">
-      <h1 className="page-title">Gate</h1>
-      <p className="page-description">
-        Scan or type the QR ID on a car&apos;s sticker, then approve its entry or exit. Leaving
-        closes the parking session and calculates the fee.
-      </p>
+      <h1 className="page-title">{user.isDemo ? "Gate simulator" : "Gate"}</h1>
+      {user.isDemo ? (
+        <p className="page-description">
+          In the real system, the scanner at the gate does this automatically when a car drives in or
+          out. Here you can trigger it yourself: pick a car and watch the parking session start, or
+          end with its fee calculated.
+        </p>
+      ) : (
+        <p className="page-description">
+          Scan or type the QR ID on a car&apos;s sticker to record it driving in or out. Driving out
+          closes the parking session and calculates the fee.
+        </p>
+      )}
 
       {user.isDemo && (
         <div className="demo-hint">
@@ -129,7 +139,7 @@ export default function GatePage() {
             </span>
           </div>
           <button className="btn btn-primary" style={{ marginTop: "0.6rem" }} onClick={record} disabled={busy}>
-            {result.status === "entering" ? "Approve entry" : "Approve exit"}
+            {result.status === "entering" ? "Car drives in" : "Car drives out"}
           </button>
         </div>
       )}
