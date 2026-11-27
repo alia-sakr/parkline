@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import DemoButtons from "../components/DemoButtons.jsx";
 import { useState } from "react";
 
 function getUser() {
@@ -72,6 +73,8 @@ export default function HomePage() {
           Sign in
         </Link>
       </div>
+
+      <DemoButtons />
 
       <div className="hero-small-text">
         QR-based parking • Designed for real drivers

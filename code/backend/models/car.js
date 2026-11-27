@@ -36,6 +36,12 @@ const carSchema = new mongoose.Schema({
   qrImage: {
     type: String,
     required: true
+  },
+
+  // Sample car used by the demo accounts
+  isDemo: {
+    type: Boolean,
+    default: false
   }
 });
 

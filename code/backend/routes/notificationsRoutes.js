@@ -2,9 +2,9 @@ const express = require("express");
 const router = express.Router();
 const Notification = require("../models/notification");
 const Car = require("../models/car");
-const { requireAuth } = require("../middleware/auth");
+const { requireAuth, blockDemo } = require("../middleware/auth");
 
-router.post("/notify", requireAuth, async (req, res) => {
+router.post("/notify", requireAuth, blockDemo, async (req, res) => {
   try {
     const { targetCarId, message } = req.body;
 

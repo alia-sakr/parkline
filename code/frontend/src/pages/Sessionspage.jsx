@@ -106,9 +106,11 @@ export default function SessionsPage() {
           ) : (
             <div className="list-cards" ref={listRef}>
               {sessions.map((s) => {
-                const entry = s.entryTime || s.started_at || s.startedAt || s.startedAtISO || "—";
-                const exit = s.exitTime || s.ended_at || s.endedAt || "—";
-                const duration = s.durationMinutes ?? s.duration ?? s.duration_min ?? "—";
+                const when = (v) => (v ? new Date(v).toLocaleString() : "—");
+                const entry = when(s.entryTime || s.started_at || s.startedAt);
+                const exit = when(s.exitTime || s.ended_at || s.endedAt);
+                const minutes = s.durationMinutes ?? s.duration ?? s.duration_min;
+                const duration = minutes != null ? `${minutes} min` : "—";
                 const fee = (typeof s.fee !== "undefined" && s.fee !== null)
                   ? s.fee
                   : (s.metadata && s.metadata.fee) || 0;
@@ -153,7 +155,7 @@ export default function SessionsPage() {
                       </span>
                     </div>
 
-                    {!isPaid && (
+                    {String(status).toLowerCase() === "unpaid" && (
                       <div style={{ marginTop: "0.6rem" }}>
                         {/* navigate to the pay page for this session */}
                         <button

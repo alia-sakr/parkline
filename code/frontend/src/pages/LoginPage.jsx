@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api";
+import api, { saveUser } from "../api";
+import DemoButtons from "../components/DemoButtons.jsx";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -29,10 +30,10 @@ export default function LoginPage() {
         }
       );
 
-      const userData = { ...res.data.user, token: res.data.token };
-      localStorage.setItem("parklinkUser", JSON.stringify(userData));
+      saveUser(res.data.user, res.data.token);
 
-      navigate("/dashboard");
+      const role = res.data.user.role;
+      navigate(role === "guard" || role === "admin" ? "/gate" : "/dashboard");
     } catch (err) {
       console.error(err);
       const msg =
@@ -83,6 +84,8 @@ export default function LoginPage() {
       </form>
 
       {error && <p className="status-message error">❌ {error}</p>}
+
+      <DemoButtons />
     </div>
   );
 }

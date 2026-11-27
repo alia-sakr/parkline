@@ -1,71 +1,20 @@
+// Rebuilds the demo accounts and their sample data: `npm run seed`
+// Only demo records are touched; real users' data is left alone.
 require("dotenv").config();
 const mongoose = require("mongoose");
+const { resetDemoData, DEMO_USERS } = require("./demo");
 
-const Car = require("./models/car");
-const ParkingSession = require("./models/parking_session");
-const Payment = require("./models/payment");
-const Message = require("./models/message");
-
-async function seed() {
-  console.log("🌱 Seeding database...");
-
+async function main() {
   await mongoose.connect(process.env.MONGO_URL);
-
-  await ParkingSession.deleteMany({});
-  await Payment.deleteMany({});
-  await Message.deleteMany({});
-
-  const car = await Car.findOne({});
-  if (!car) {
-    console.log("❌ No car found. Create a user first.");
-    return process.exit();
-  }
-
-  console.log("✔ Car found:", car.qrId);
-
-  const now = Date.now();
-
-  const session1 = await ParkingSession.create({
-    car: car._id,
-    startTime: new Date(now - 3 * 60 * 60 * 1000),  
-    endTime: new Date(now - 2 * 60 * 60 * 1000),    
-    fee: 20,
-    paid: true
-  });
-
-  const session2 = await ParkingSession.create({
-    car: car._id,
-    startTime: new Date(now - 1 * 60 * 60 * 1000),  
-    endTime: null,
-    fee: 0,
-    paid: false
-  });
-
-  console.log("✔ Sessions created");
-
-  await Payment.create({
-    amount: 20,
-    session_id: session1._id,
-    method: "card-mock",
-    card_last4: "4242"
-  });
-
-  console.log("✔ Payments created");
-
-  await Message.create({
-    qrId: car.qrId,
-    message: "Your car is blocking my exit."
-  });
-
-  await Message.create({
-    qrId: car.qrId,
-    message: "Please move your vehicle ASAP."
-  });
-
-  console.log("✔ Messages created");
-
-  console.log("🎉 Seeding Completed Successfully!");
-  process.exit();
+  await resetDemoData();
+  console.log("Demo data reset. Demo accounts (log in with the Try the demo buttons):");
+  console.log(`  driver  ${DEMO_USERS.driver.email}`);
+  console.log(`  guard   ${DEMO_USERS.guard.email}`);
+  await mongoose.disconnect();
 }
 
-seed();
+main().catch(async (err) => {
+  console.error("Seed failed:", err);
+  await mongoose.disconnect();
+  process.exit(1);
+});

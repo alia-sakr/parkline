@@ -1,5 +1,5 @@
 import { Routes, Route, NavLink, useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import HomePage from "./pages/HomePage.jsx";
 import SignupPage from "./pages/SignupPage.jsx";
@@ -11,15 +11,8 @@ import MessagesPage from "./pages/MessagesPage.jsx";
 import MyQRPage from "./pages/MyQRPage.jsx";
 import PublicScanPage from "./pages/PublicScanPage.jsx";
 import PayPage from './pages/PayPage';
-
-const loadUser = () => {
-  try {
-    const saved = localStorage.getItem("parklinkUser");
-    return saved ? JSON.parse(saved) : null;
-  } catch {
-    return null;
-  }
-};
+import GatePage from "./pages/GatePage.jsx";
+import { clearUser, getStoredUser, onAuthChange } from "./api";
 
 const navItems = [
   { to: "/", label: "Home", exact: true },
@@ -30,15 +23,26 @@ const navItems = [
   { to: "/myqr", label: "My QR" },
 ];
 
+// Guards and admins work the gate; they have no car of their own.
+const staffNavItems = [
+  { to: "/", label: "Home", exact: true },
+  { to: "/gate", label: "Gate" },
+];
+
 function App() {
-  const [user, setUser] = useState(loadUser); // ← FIXED, no warnings
+  const [user, setUser] = useState(getStoredUser);
   const navigate = useNavigate();
 
+  // Update the sidebar and demo banner as soon as someone logs in or out.
+  useEffect(() => onAuthChange(() => setUser(getStoredUser())), []);
+
   const handleLogout = () => {
-    localStorage.removeItem("parklinkUser");
-    setUser(null);
+    clearUser();
     navigate("/login");
   };
+
+  const isStaff = user?.role === "guard" || user?.role === "admin";
+  const visibleNav = isStaff ? staffNavItems : navItems;
 
   return (
     <div className="app-shell">
@@ -53,7 +57,7 @@ function App() {
         </div>
 
         <nav className="sidebar-nav">
-          {navItems.map((item) => (
+          {visibleNav.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -117,6 +121,12 @@ function App() {
 
       {/* MAIN AREA */}
       <div className="main-area">
+        {user?.isDemo && (
+          <div className="demo-banner" role="status">
+            <strong>Demo data</strong> · You&apos;re using a shared sample account. Everything here is
+            made up, and it resets every night.
+          </div>
+        )}
         <header className="topbar">
           <div>
             <div className="topbar-title">ParkLine Driver Dashboard</div>
@@ -138,6 +148,7 @@ function App() {
             <Route path="/myqr" element={<MyQRPage />} />
             <Route path="/scan/:qrId" element={<PublicScanPage />} />
             <Route path="/pay/:id" element={<PayPage />} />
+            <Route path="/gate" element={<GatePage />} />
           </Routes>
         </main>
 

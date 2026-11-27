@@ -6,10 +6,10 @@ function getSecret() {
   return secret;
 }
 
-// Token carries the user id, the user's car QR id and role.
+// Token carries the user id, the user's car QR id, role, and whether it's a demo account.
 function signToken(user, car) {
   return jwt.sign(
-    { sub: String(user._id), qrId: car ? car.qrId : null, role: user.role || "driver" },
+    { sub: String(user._id), qrId: car ? car.qrId : null, role: user.role || "driver", demo: !!user.isDemo },
     getSecret(),
     { expiresIn: "7d" }
   );
@@ -44,4 +44,13 @@ function requireOwnQr(param = "qrId") {
     );
 }
 
-module.exports = { signToken, requireAuth, requireRole, requireOwnQr };
+// Demo accounts are shared by every visitor, so they can't do anything that
+// reaches real users or can't be undone by the daily reset.
+function blockDemo(req, res, next) {
+  if (req.user && req.user.demo) {
+    return res.status(403).json({ error: "This isn't available in the demo. Create an account to use it." });
+  }
+  return next();
+}
+
+module.exports = { signToken, requireAuth, requireRole, requireOwnQr, blockDemo };

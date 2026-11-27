@@ -7,6 +7,7 @@ const Car = require("../models/car");
 const QRCode = require("qrcode");
 const bcrypt = require("bcryptjs");
 const { signToken } = require("../middleware/auth");
+const { demoLogin } = require("../demo");
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -107,7 +108,7 @@ router.post("/login", async (req, res) => {
       return res.status(400).json({ error: "Email and password are required" });
     }
 
-    const user = await User.findOne({ email: String(email).trim().toLowerCase() });
+    const user = await User.findOne({ email: String(email).trim().toLowerCase(), isDemo: { $ne: true } });
     const stored = user && user.password ? String(user.password) : "";
     let valid = false;
     if (stored.startsWith("$2")) {
@@ -149,6 +150,36 @@ router.post("/login", async (req, res) => {
   } catch (error) {
     console.error("LOGIN ERROR:", error);
     res.status(500).json({ error: "Login error" });
+  }
+});
+
+// "Try the demo": logs straight into the shared demo driver or demo guard account.
+router.post("/demo", async (req, res) => {
+  try {
+    const role = req.body && req.body.role === "guard" ? "guard" : "driver";
+    const result = await demoLogin(role);
+    if (!result) return res.status(503).json({ error: "The demo isn't available right now." });
+    const { user, car } = result;
+
+    res.json({
+      success: true,
+      token: signToken(user, car),
+      user: {
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        isDemo: true,
+        qrId: car ? car.qrId : null,
+        plateNumber: car ? car.plateNumber : null,
+        carBrand: car ? car.carBrand : null,
+        carModel: car ? car.carModel : null,
+        carColor: car ? car.carColor : null,
+        qrImage: car ? car.qrImage : null
+      }
+    });
+  } catch (error) {
+    console.error("DEMO LOGIN ERROR:", error);
+    res.status(500).json({ error: "Could not start the demo. Please try again." });
   }
 });
 

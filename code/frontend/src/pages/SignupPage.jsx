@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import api from "../api";
+import api, { saveUser } from "../api";
 
 export default function SignupPage() {
   const [name, setName] = useState("");
@@ -60,9 +60,7 @@ export default function SignupPage() {
         plateNumber,
       });
 
-      const userData = { ...res.data.user, token: res.data.token };
-      
-     localStorage.setItem("parklinkUser", JSON.stringify(userData));
+      saveUser(res.data.user, res.data.token);
 
       setInfo("Account created successfully. Redirecting to dashboard...");
       navigate("/dashboard");

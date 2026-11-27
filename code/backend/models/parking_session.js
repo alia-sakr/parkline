@@ -11,7 +11,11 @@ const parkingSessionSchema = new mongoose.Schema({
     default: Date.now 
   },
   endTime: { 
-    type: Date 
+    type: Date,
+    default: null // null while the car is still parked
+  },
+  durationMinutes: {
+    type: Number
   },
   fee: { 
     type: Number, 

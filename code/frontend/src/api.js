@@ -22,11 +22,42 @@ api.interceptors.response.use(
   (error) => {
     const url = String(error.config?.url || "");
     if (error.response?.status === 401 && !url.includes("/api/auth/")) {
-      localStorage.removeItem("parklinkUser");
+      clearUser();
       if (!window.location.pathname.startsWith("/login")) window.location.assign("/login");
     }
     return Promise.reject(error);
   }
 );
+
+const STORAGE_KEY = "parklinkUser";
+const AUTH_EVENT = "parkline-auth";
+
+export function getStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+// Save the logged-in user and tell the app (sidebar, demo banner) to refresh.
+export function saveUser(user, token) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...user, token }));
+  window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+export function clearUser() {
+  localStorage.removeItem(STORAGE_KEY);
+  window.dispatchEvent(new Event(AUTH_EVENT));
+}
+
+export function onAuthChange(callback) {
+  window.addEventListener(AUTH_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(AUTH_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
 
 export default api;

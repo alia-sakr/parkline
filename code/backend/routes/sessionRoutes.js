@@ -3,6 +3,7 @@ const router = express.Router();
 const Car = require("../models/car");
 const ParkingSession = require("../models/parking_session");
 const { requireOwnQr, requireRole } = require("../middleware/auth");
+const { calculateFee } = require("../fees");
 
 router.get("/sessions/by-qr/:qrId", requireOwnQr(), async (req, res) => {
   try {
@@ -36,9 +37,8 @@ router.get("/sessions/by-qr/:qrId", requireOwnQr(), async (req, res) => {
           ? s.metadata.fee
           : (s.amount != null ? Number(s.amount) : null));
 
-      let status = s.status || (s.paid ? "Paid" : null);
-      if (!status) status = s.paid ? "Paid" : "Active";
-      if (typeof status === "string") status = status.charAt(0).toUpperCase() + status.slice(1);
+      // Paid, Unpaid (left but not paid yet) or Active (still parked)
+      const status = s.paid ? "Paid" : exitTime ? "Unpaid" : "Active";
 
       return {
         ...s,
@@ -58,130 +58,77 @@ router.get("/sessions/by-qr/:qrId", requireOwnQr(), async (req, res) => {
 });
 
 // Gate operations: only guard or admin accounts.
-router.post("/start-session/:qrId", requireRole("guard", "admin"), async (req, res) => {
-  try {
-    const qrId = req.params.qrId;
-    const car = await Car.findOne({ $or: [{ qrId }, { qr_id: qrId }] });
+const gate = requireRole("guard", "admin");
 
-    if (!car) {
-      return res.status(404).json({
-        status: "error",
-        message: "Car not found",
-      });
+// Finds the car and its open session (endTime null = still parked).
+// The demo guard can only work with the demo cars, never real users' cars.
+async function findCarForGate(req) {
+  const car = await Car.findOne({ qrId: String(req.params.qrId) });
+  if (!car || (req.user.demo && !car.isDemo)) return { car: null, session: null };
+  const session = await ParkingSession.findOne({ car: car._id, endTime: null });
+  return { car, session };
+}
+
+function carNotFound(res) {
+  return res.status(404).json({ status: "error", message: "Car not found" });
+}
+
+router.post("/start-session/:qrId", gate, async (req, res) => {
+  try {
+    const { car, session } = await findCarForGate(req);
+    if (!car) return carNotFound(res);
+    if (session) {
+      return res.status(409).json({ status: "error", message: "This car is already parked" });
     }
 
-    const now = new Date();
-    const session = new ParkingSession({
-      car: car._id,
-      entryTime: now,
-      startTime: now, 
-    });
-
-    await session.save();
-
-    res.json({
-      status: "success",
-      message: "Parking session started",
-      data: session,
-    });
+    const created = await ParkingSession.create({ car: car._id, startTime: new Date() });
+    res.json({ status: "success", message: "Parking session started", data: created });
   } catch (error) {
     console.error("POST /start-session error:", error);
-    res.status(500).json({
-      status: "error",
-      message: "Error starting session",
-      data: error.message,
-    });
+    res.status(500).json({ status: "error", message: "Error starting session" });
   }
 });
 
-router.put("/end-session/:qrId", requireRole("guard", "admin"), async (req, res) => {
+router.put("/end-session/:qrId", gate, async (req, res) => {
   try {
-    const qrId = req.params.qrId;
-    const car = await Car.findOne({ $or: [{ qrId }, { qr_id: qrId }] });
-    if (!car) {
-      return res.status(404).json({
-        status: "error",
-        message: "Car not found",
-      });
-    }
-
-    const session = await ParkingSession.findOne({
-      car: car._id,
-      $or: [{ exitTime: null }, { endTime: null }, { exitTime: { $exists: false } }, { endTime: { $exists: false } }],
-    });
-
+    const { car, session } = await findCarForGate(req);
+    if (!car) return carNotFound(res);
     if (!session) {
-      return res.status(404).json({
-        status: "error",
-        message: "No active session found",
-      });
+      return res.status(404).json({ status: "error", message: "No active session found" });
     }
 
-    const now = new Date();
-    session.exitTime = now;
-    session.endTime = now;
-
-    const entry = session.entryTime ?? session.startTime ?? session.entry ?? null;
-    const diffMs = entry ? (new Date(now) - new Date(entry)) : 0;
-    const durationMinutes = diffMs > 0 ? Math.ceil(diffMs / (1000 * 60)) : 0;
-
-    session.durationMinutes = durationMinutes;
-    session.fee = Math.ceil(durationMinutes) * 10;
-
+    session.endTime = new Date();
+    const diffMs = session.endTime - new Date(session.startTime);
+    session.durationMinutes = diffMs > 0 ? Math.ceil(diffMs / 60000) : 0;
+    session.fee = calculateFee(session.durationMinutes);
     await session.save();
 
-    res.json({
-      status: "success",
-      message: "Parking session ended",
-      data: session,
-    });
+    res.json({ status: "success", message: "Parking session ended", data: session });
   } catch (error) {
     console.error("PUT /end-session error:", error);
-    res.status(500).json({
-      status: "error",
-      message: "Error ending session",
-      data: error.message,
-    });
+    res.status(500).json({ status: "error", message: "Error ending session" });
   }
 });
 
-router.get("/gate-scan/:qrId", requireRole("guard", "admin"), async (req, res) => {
+router.get("/gate-scan/:qrId", gate, async (req, res) => {
   try {
-    const qrId = req.params.qrId;
-    const car = await Car.findOne({ $or: [{ qrId }, { qr_id: qrId }] });
+    const { car, session } = await findCarForGate(req);
+    if (!car) return carNotFound(res);
 
-    if (!car) {
-      return res.status(404).json({
-        status: "error",
-        message: "Car not found",
-      });
-    }
-
-    const session = await ParkingSession.findOne({
-      car: car._id,
-      $or: [{ exitTime: null }, { endTime: null }, { exitTime: { $exists: false } }, { endTime: { $exists: false } }],
-    });
-
+    const carInfo = {
+      qrId: car.qrId,
+      plateNumber: car.plateNumber,
+      carBrand: car.carBrand,
+      carModel: car.carModel,
+      carColor: car.carColor,
+    };
     if (!session) {
-      return res.json({
-        status: "entering",
-        message: "Car is entering",
-        data: car,
-      });
+      return res.json({ status: "entering", message: "Car is entering", data: carInfo, car: carInfo });
     }
-
-    return res.json({
-      status: "exiting",
-      message: "Car is exiting",
-      data: session,
-    });
+    return res.json({ status: "exiting", message: "Car is exiting", data: session, car: carInfo });
   } catch (error) {
-    console.error("GET /scan/:qrId error:", error);
-    res.status(500).json({
-      status: "error",
-      message: "Error scanning QR",
-      data: error.message,
-    });
+    console.error("GET /gate-scan error:", error);
+    res.status(500).json({ status: "error", message: "Error scanning QR" });
   }
 });
 

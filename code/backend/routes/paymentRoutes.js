@@ -66,17 +66,12 @@ router.post('/payments', requireAuth, async (req, res) => {
   try {
     const body = req.body || {};
     const rawSessionId = extractSessionId(req);
-    const amount = (typeof body.amount !== 'undefined') ? Number(body.amount) : null;
 
     if (!rawSessionId) {
       return res.status(400).json({
         error: 'session_id (or sessionId) is required but was not provided. Checked body, query, headers.',
         checkedExample: ['sessionId','session_id','session','payment.sessionId','x-session-id','query.sessionId']
       });
-    }
-
-    if (amount === null || Number.isNaN(amount)) {
-      return res.status(400).json({ error: 'amount is required and must be a number' });
     }
 
     let session = null;
@@ -105,12 +100,15 @@ router.post('/payments', requireAuth, async (req, res) => {
     if (session.paid) {
       return res.status(409).json({ error: 'Session already paid' });
     }
+    if (!session.endTime) {
+      return res.status(409).json({ error: 'This car is still parked. Pay after it leaves.' });
+    }
 
     const paymentDoc = new Payment({
       sessionId: session._id.toString(),
       session_id: session._id.toString(),
       qrId: session.qr_id || session.qrId || null,
-      amount: Number(amount),
+      amount: session.fee, // always the server's fee, never a number sent by the browser
       method: body.method || 'card-mock',
       card_last4: String(body.cardLast4 || '').replace(/\D/g, '').slice(-4) || null,
       metadata: {

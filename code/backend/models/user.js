@@ -5,6 +5,7 @@ const UserSchema = new mongoose.Schema({
   email: { type: String, unique: true },
   password: String, // bcrypt hash
   role: { type: String, enum: ["driver", "guard", "admin"], default: "driver" },
+  isDemo: { type: Boolean, default: false }, // shared "Try the demo" account
   qrId: String,
   carType: String,
   plateNumber: String,

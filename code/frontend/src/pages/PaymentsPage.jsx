@@ -16,7 +16,7 @@ export default function PaymentsPage() {
   const location = useLocation();
   const newPaymentId = location?.state?.newPaymentId || null;
 
-  const user = getStoredUser();
+  const [user] = useState(getStoredUser); // read once, so the effect below runs once
   const [payments, setPayments] = useState([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -125,7 +125,7 @@ export default function PaymentsPage() {
                 >
                   <div className="card-row">
                     <span className="card-label">Session</span>
-                    <span className="card-value">{String(p.sessionId || p.session || '—').slice(0, 12)}</span>
+                    <span className="card-value">{p.sessionId || p.session ? '…' + String(p.sessionId || p.session).slice(-6) : '—'}</span>
                   </div>
 
                   <div className="card-row">
@@ -145,7 +145,7 @@ export default function PaymentsPage() {
 
                   <div className="card-row">
                     <span className="card-label">Note</span>
-                    <span className="card-value">{(p.metadata && p.metadata.cardLast4) ? `card •••• ${p.metadata.cardLast4}` : (p.note || '—')}</span>
+                    <span className="card-value">{(p.card_last4 || (p.metadata && p.metadata.cardLast4)) ? `card •••• ${p.card_last4 || p.metadata.cardLast4}` : (p.note || '—')}</span>
                   </div>
                 </div>
               ))}

@@ -371,11 +371,11 @@ export default function DashboardPage() {
             <div className="session-card">
               <div className="card-row">
                 <span className="card-label">Entry</span>
-                <span className="card-value">{lastSession.entryTime}</span>
+                <span className="card-value">{lastSession.entryTime ? new Date(lastSession.entryTime).toLocaleString() : "—"}</span>
               </div>
               <div className="card-row">
                 <span className="card-label">Exit</span>
-                <span className="card-value">{lastSession.exitTime || "—"}</span>
+                <span className="card-value">{lastSession.exitTime ? new Date(lastSession.exitTime).toLocaleString() : "—"}</span>
               </div>
               <div className="card-row">
                 <span className="card-label">Fee</span>
